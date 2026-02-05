@@ -1,0 +1,24 @@
+{
+  "name": "pa11y_pipeline",
+  "version": "1.0.0",
+  "description": "This Gulp-based pipeline runs pa11y-ci accessibility scans against a configured set of URLs and automatically transforms the results into comprehensive and summary CSV files for analysis.",
+  "keywords": [
+    "accessibility",
+    "a11y"
+  ],
+  "license": "ISC",
+  "author": "Eric Black @ VML",
+  "type": "commonjs",
+  "main": "gulpfile.js",
+  "scripts": {
+    "report": "gulp report"
+  },
+  "devDependencies": {
+    "fancy-log": "^2.0.0",
+    "gulp": "^5.0.1",
+    "gulp-exec": "^5.0.0",
+    "jq": "^1.7.2",
+    "minimist": "^1.2.8",
+    "pa11y-ci": "^4.0.1"
+  }
+}
