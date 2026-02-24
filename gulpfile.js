@@ -8,7 +8,7 @@ const { spawn, execFileSync } = require('child_process');
 
 // Parse command line arguments
 const args = minimist(process.argv.slice(2), {
-    string: ['config', 'sitemap'],
+    string: ['config', 'sitemap', 'name'],
     default: {
         config: 'pipeline'
     }
@@ -79,9 +79,10 @@ if (args.sitemap) {
 
 const CONFIG_PATH = path.join(__dirname, 'config', `${CONFIG_NAME}.config.json`);
 const REPORTS_DIR = path.join(__dirname, 'reports');
-const JSON_REPORT = path.join(REPORTS_DIR, `${CONFIG_NAME}.json`);
-const CSV_REPORT = path.join(REPORTS_DIR, `${CONFIG_NAME}.csv`);
-const SUMMARY_REPORT = path.join(REPORTS_DIR, `${CONFIG_NAME}-summary.csv`);
+let REPORT_NAME = args.name || CONFIG_NAME;
+const JSON_REPORT = path.join(REPORTS_DIR, `${REPORT_NAME}.json`);
+const CSV_REPORT = path.join(REPORTS_DIR, `${REPORT_NAME}.csv`);
+const SUMMARY_REPORT = path.join(REPORTS_DIR, `${REPORT_NAME}-summary.csv`);
 
 /**
  * Convert pa11y JSON results to flattened CSV format
@@ -345,9 +346,72 @@ gulp.task('report', async (callback) => {
 });
 
 /**
- * Task: default
- * Shows usage information
+ * Task: combine
+ * Combines all full CSV reports (excluding summary reports) into a single combined CSV
  */
+gulp.task('combine', async (callback) => {
+    try {
+        // Ensure reports directory exists
+        if (!fs.existsSync(REPORTS_DIR)) {
+            log.error(`Reports directory not found: ${REPORTS_DIR}`);
+            callback(new Error(`Reports directory not found: ${REPORTS_DIR}`));
+            return;
+        }
+
+        // Find all CSV files that are not summary reports
+        const csvFiles = fs.readdirSync(REPORTS_DIR)
+            .filter(file => file.endsWith('.csv') && !file.endsWith('-summary.csv'))
+            .map(file => path.join(REPORTS_DIR, file));
+
+        if (csvFiles.length === 0) {
+            log.error('No full CSV reports found to combine');
+            callback(new Error('No full CSV reports found to combine'));
+            return;
+        }
+
+        log(`Found ${csvFiles.length} CSV report(s) to combine`);
+
+        const combinedRows = [];
+        let headerIncluded = false;
+
+        for (const csvFile of csvFiles) {
+            const content = fs.readFileSync(csvFile, 'utf8');
+            const lines = content.split('\n').filter(line => line.trim());
+
+            if (lines.length === 0) continue;
+
+            if (!headerIncluded) {
+                // Include header from first file
+                combinedRows.push(lines[0]);
+                headerIncluded = true;
+            }
+
+            // Skip header for subsequent files and add data rows
+            const dataLines = headerIncluded && lines.length > 1 ? lines.slice(1) : lines;
+            combinedRows.push(...dataLines);
+
+            log(`  Added ${dataLines.length} rows from ${path.basename(csvFile)}`);
+        }
+
+        const combinedContent = combinedRows.join('\n');
+        const combinedReportPath = path.join(REPORTS_DIR, 'combined.csv');
+
+        fs.writeFileSync(combinedReportPath, combinedContent);
+
+        const stats = fs.statSync(combinedReportPath);
+        const totalRows = combinedRows.length - 1; // Subtract header row
+
+        log(`✓ Combined CSV report created: ${combinedReportPath}`);
+        log(`  File size: ${stats.size} bytes`);
+        log(`  Total rows: ${totalRows}`);
+        log(`  Files combined: ${csvFiles.length}`);
+
+        callback();
+    } catch (error) {
+        log.error(`Error combining reports: ${error.message}`);
+        callback(error);
+    }
+});
 gulp.task('default', async (callback) => {
     console.log(`
 ╔═══════════════════════════════════════════════════════════════════╗
@@ -355,9 +419,9 @@ gulp.task('default', async (callback) => {
 ╚═══════════════════════════════════════════════════════════════════╝
 
 Usage:
-  gulp report --config <config_name>
+  gulp report [--config <config_name>] [--name <report_name>]
   or 
-  gulp report --sitemap <url_or_path_to_local_XML_file> [--dry-run --keep-generated]
+  gulp report --sitemap <url_or_path_to_local_XML_file> [--name <report_name>] [--dry-run --keep-generated]
 
 Available configurations:
 `);
@@ -376,8 +440,14 @@ Examples:
   # run default config pipeline.config.json
   gulp report
 
-  # run config cannon_all.config.json
-  gulp report --config cannon_all
+  # run config my_config.config.json
+  gulp report --config my_config
+
+  # run with custom report name
+  gulp report --name my_custom_report
+
+  # run config with custom report name
+  gulp report --config my_config --name my_custom_report
 
   # generate dynamic config file against sitemap and run report,
   # discarding the config file afterward
@@ -391,8 +461,12 @@ Examples:
   # running the report
   gulp report --sitemap https://www.example.com/sitemap.xml --dry-run
 
+  # combine all existing full CSV reports into combined.csv
+  gulp combine
+
 Tasks:
   gulp report    - Run pa11y-ci scan and convert to CSV (combined task)
+  gulp combine   - Combine all full CSV reports into a single combined.csv file
     `);
     
     callback();

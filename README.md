@@ -27,7 +27,7 @@ Runs the complete pipeline:
 - `reports/<config_name>.csv` - Flattened CSV with one row per issue
 - `reports/<config_name>-summary.csv` - CSV summary report
 
-### `gulp report --sitemap <url_or_path_to_local_XML_file> [--dry-run] [--keep-generated]`
+### `gulp report --sitemap <url_or_path_to_local_XML_file> [--dry-run] [--keep-generated] [--name]`
 Runs the complete pipeline:
 1. Executes pa11y-ci scan by creating a dynamic config file using the specified URL or path to local XML file
 2. Generates a JSON report in the `reports/` directory
@@ -37,6 +37,7 @@ Runs the complete pipeline:
 **Optional parameters:**
 - `--dry-run`: Generate dynamic config file against the given sitemap and write to standard output without running the report.
 - `--keep-generated`: Generate dynamic config file against the given sitemap and run report while keeping the generated config file, which is written to `config/sitemap_<UNIX_timestamp>.config.json`. Can be used in combination with `--dry-run` to generate the config file without running the report -- useful if you need to edit the configuration first.
+- `--name`: Save JSON, CSV and CSV summary with a custom name, rather than `sitemap_<UNIX_timestamp>`.
 
 **Output files:**
 - `reports/sitemap_<UNIX_timestamp>.json` - Raw pa11y-ci results

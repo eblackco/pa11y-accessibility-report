@@ -8,10 +8,6 @@
         ]
     },
     "urls": [
-        "https://jetboil.johnsonoutdoors.com/us",
-        "https://jetboil.johnsonoutdoors.com/us/backpacking-stove-finder",
-        "https://jetboil.johnsonoutdoors.com/us/shop/sale",
-        "https://jetboil.johnsonoutdoors.com/us/shop/stoves-systems/minimo-cooking-system",
-        "https://jetboil.johnsonoutdoors.com/us/customer-service"
+        "https://example.com"
     ]
 }
