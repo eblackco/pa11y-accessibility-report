@@ -8,7 +8,7 @@ const { spawn, execFileSync } = require('child_process');
 
 // Parse command line arguments
 const args = minimist(process.argv.slice(2), {
-    string: ['config', 'sitemap', 'name'],
+    string: ['config', 'sitemap', 'name', 'transform'],
     default: {
         config: 'pipeline'
     }
@@ -232,6 +232,67 @@ gulp.task('report', async (callback) => {
                 log.error('No generated config content available to print.');
             }
 
+            // If user provided a transform file, simulate and print its effects
+            if (args.transform) {
+                let transformPath = args.transform;
+                if (!path.isAbsolute(transformPath)) {
+                    const attempt1 = path.join(__dirname, transformPath);
+                    const attempt2 = path.join(__dirname, 'transform', transformPath);
+                    if (fs.existsSync(attempt1)) transformPath = attempt1;
+                    else if (fs.existsSync(attempt2)) transformPath = attempt2;
+                }
+
+                if (!fs.existsSync(transformPath)) {
+                    log.error(`Transform file not found: ${transformPath}`);
+                } else {
+                    let transforms;
+                    try {
+                        transforms = JSON.parse(fs.readFileSync(transformPath, 'utf8'));
+                    } catch (e) {
+                        log.error(`Failed to parse transform file: ${e.message}`);
+                        transforms = null;
+                    }
+
+                    if (transforms && Array.isArray(transforms)) {
+                        log(`\n-- DRY-RUN: Transform simulation from ${transformPath} --`);
+
+                        // Try to obtain URLs to simulate against from generated config or existing config file
+                        let urls = null;
+                        try {
+                            const cfgContent = generatedConfigContent || (fs.existsSync(CONFIG_PATH) ? fs.readFileSync(CONFIG_PATH, 'utf8') : null);
+                            if (cfgContent) {
+                                const cfg = JSON.parse(cfgContent);
+                                if (Array.isArray(cfg.urls)) urls = cfg.urls;
+                            }
+                        } catch (e) {
+                            // ignore parse errors
+                        }
+
+                        // If we have URLs, show mappings for those URLs; otherwise show configured transforms
+                        if (urls && urls.length) {
+                            for (const u of urls) {
+                                let transformed = u;
+                                for (const t of transforms) {
+                                    if (t && t.source && t.destination && transformed.includes(t.source)) {
+                                        transformed = transformed.split(t.source).join(t.destination);
+                                    }
+                                }
+                                if (transformed !== u) {
+                                    console.log(`${u} -> ${transformed}`);
+                                }
+                            }
+                        } else {
+                            // No URLs available to simulate; just print the transform pairs
+                            transforms.forEach(t => {
+                                if (t && t.source && t.destination) {
+                                    console.log(`${t.source} -> ${t.destination}`);
+                                }
+                            });
+                        }
+                    }
+                }
+            }
+
             // If user asked to keep generated configs and we wrote a file earlier, leave it.
             // Otherwise don't write or keep any temporary file.
             if (generatedConfigPath && !keepGenerated) {
@@ -287,6 +348,53 @@ gulp.task('report', async (callback) => {
 
         // Read and parse JSON
         const jsonData = JSON.parse(fs.readFileSync(JSON_REPORT, 'utf8'));
+
+        // If a transform file was provided, apply URL replacements
+        if (args.transform) {
+            let transformPath = args.transform;
+
+            // Resolve common relative locations: as given, ./<path>, or ./transform/<file>
+            if (!path.isAbsolute(transformPath)) {
+                const attempt1 = path.join(__dirname, transformPath);
+                const attempt2 = path.join(__dirname, 'transform', transformPath);
+                if (fs.existsSync(attempt1)) transformPath = attempt1;
+                else if (fs.existsSync(attempt2)) transformPath = attempt2;
+            }
+
+            if (!fs.existsSync(transformPath)) {
+                throw new Error(`Transform file not found: ${transformPath}`);
+            }
+
+            let transforms;
+            try {
+                transforms = JSON.parse(fs.readFileSync(transformPath, 'utf8'));
+            } catch (e) {
+                throw new Error(`Failed to parse transform file: ${e.message}`);
+            }
+
+            if (!Array.isArray(transforms)) {
+                throw new Error('Transform file must be a JSON array of {source,destination} objects');
+            }
+
+            log(`Applying ${transforms.length} URL transform(s) from: ${transformPath}`);
+
+            // Apply each transform mapping to the jsonData.results keys
+            for (const t of transforms) {
+                if (!t || !t.source || !t.destination) continue;
+
+                // Work on a snapshot of keys to allow deleting/moving keys safely
+                const keys = Object.keys(jsonData.results || {});
+                for (const k of keys) {
+                    if (k.includes(t.source)) {
+                        const newKey = k.split(t.source).join(t.destination);
+                        if (!jsonData.results[newKey]) jsonData.results[newKey] = [];
+                        jsonData.results[newKey] = jsonData.results[newKey].concat(jsonData.results[k]);
+                        delete jsonData.results[k];
+                        log(`  - ${k} -> ${newKey}`);
+                    }
+                }
+            }
+        }
 
         // Generate detailed CSV from JSON
         log(`Transforming JSON to detailed CSV...`);
@@ -419,9 +527,10 @@ gulp.task('default', async (callback) => {
 ╚═══════════════════════════════════════════════════════════════════╝
 
 Usage:
-  gulp report [--config <config_name>] [--name <report_name>]
+  gulp report [--config <config_name>] [--name <report_name>] [--transform <transform_file_name>]
   or 
-  gulp report --sitemap <url_or_path_to_local_XML_file> [--name <report_name>] [--dry-run --keep-generated]
+  gulp report --sitemap <url_or_path_to_local_XML_file> [--name <report_name>]
+    [--transform <transform_file_name>] [--dry-run --keep-generated]
 
 Available configurations:
 `);
@@ -460,6 +569,11 @@ Examples:
   # generate dynamic config and output to standard out without
   # running the report
   gulp report --sitemap https://www.example.com/sitemap.xml --dry-run
+
+  # generate dynamic config file against sitemap, applying the specified
+  # transform file (see README) to the list of URLs
+  gulp report --sitemap https://www.example.com/sitemap.xml
+    --transform example.transform.json
 
   # combine all existing full CSV reports into combined.csv
   gulp combine
