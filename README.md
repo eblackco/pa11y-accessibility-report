@@ -1,6 +1,6 @@
 # PA11Y Accessibility Scanner - Gulp Pipeline
 
-This Gulp-based pipeline runs pa11y-ci accessibility scans against a configured set of URLs and automatically transforms the results into comprehensive and summary CSV files for analysis.
+This Gulp-based pipeline runs pa11y-ci accessibility scans against a configured set of URLs or given sitemap and automatically transforms the results into comprehensive and summary CSV files for analysis.
 
 ## Dependencies
 
