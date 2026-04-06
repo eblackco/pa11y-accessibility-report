@@ -1,5 +1,5 @@
 node_modules/
-reports/*.csv
-reports/*.json
+reports/**/*.csv
+reports/**/*.json
 *.tmp
 *.xls*

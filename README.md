@@ -45,6 +45,9 @@ Runs the complete pipeline:
 - `reports/sitemap_<UNIX_timestamp>.csv` - Flattened CSV with one row per issue
 - `reports/sitemap_<UNIX_timestamp>-summary.csv` - CSV summary report
 
+### `gulp combine`
+Combines all full CSV reports in reports/ into a single combined.csv file.
+
 ## CSV Output Format
 
 The generated CSV file contains the following columns:
